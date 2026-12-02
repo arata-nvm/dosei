@@ -53,7 +53,7 @@ public struct DoseiFormatter: Sendable {
         var sentences: [String] = []
 
         for item in sorted {
-            let text = Self.trimPeriod(item.text)
+            let text = Self.spaceAroundURLs(Self.trimPeriod(item.text))
             if let end = item.end, end > item.start {
                 let s = render(item.start, ref: &ref, forceHour: true)
                 let e = render(end, ref: &ref, forceHour: false)
@@ -108,6 +108,31 @@ public struct DoseiFormatter: Sendable {
                 return Character(UnicodeScalar(0xFF10 + v)!)
             })
     }
+
+    /// URL の前後に半角スペースを入れる（すでに空白があれば足さない）。
+    /// Nikky は URL の直後に続く日本語までリンクにしてしまうため。
+    /// 前後の「、」「。」は format で付くので、文の頭や終わりの URL にも入れる。
+    /// URL は ASCII の文字だけでできているとみなし、日本語や空白が来たところで切る。
+    static func spaceAroundURLs(_ s: String) -> String {
+        let ns = s as NSString
+        let matches = urlPattern.matches(in: s, range: NSRange(location: 0, length: ns.length))
+        guard !matches.isEmpty else { return s }
+        var out = ""
+        var cursor = 0
+        for m in matches {
+            out += ns.substring(with: NSRange(location: cursor, length: m.range.location - cursor))
+            if out.last?.isWhitespace != true { out += " " }
+            out += ns.substring(with: m.range)
+            cursor = m.range.location + m.range.length
+            // 文の終わりの URL も、あとに「。」が付くのでスペースを入れる
+            if ns.substring(from: cursor).first?.isWhitespace != true { out += " " }
+        }
+        out += ns.substring(from: cursor)
+        return out
+    }
+
+    private static let urlPattern = try! NSRegularExpression(
+        pattern: #"https?://[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+"#)
 
     static func trimPeriod(_ s: String) -> String {
         var t = s.trimmingCharacters(in: .whitespacesAndNewlines)

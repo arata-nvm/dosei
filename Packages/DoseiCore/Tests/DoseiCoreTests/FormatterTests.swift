@@ -72,6 +72,19 @@ final class DoseiFormatterTests: XCTestCase {
         XCTAssertEqual(DoseiFormatter().format([.init(start: t(9, 0), text: "  ")]), "")
     }
 
+    /// URL の直後の日本語までリンクにならないよう、URL の前後に半角スペースを入れる
+    func testSpaceAroundURLs() {
+        let items: [TimelineItem] = [
+            .init(start: t(9, 0), text: "記事https://example.com/a?b=1を読む"),
+            .init(start: t(9, 5), text: "動画 https://example.com/v を見る"),
+            .init(start: t(9, 10), text: "https://example.com/x"),
+        ]
+        XCTAssertEqual(
+            DoseiFormatter().format(items),
+            "\u{3000}午前９時、記事 https://example.com/a?b=1 を読む。同５分、動画 https://example.com/v を見る。"
+                + "同１０分、 https://example.com/x 。")
+    }
+
     func testDiaryDayBoundary() {
         let d = DiaryDay(containing: t(2, 0, day: 3))
         XCTAssertEqual(d, DiaryDay(year: 2026, month: 11, day: 2))
