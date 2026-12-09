@@ -6,7 +6,6 @@ enum AppSettings {
     enum Key {
         static let nikkyID = "nikkyID"
         static let boundaryHour = "boundaryHour"
-        static let swarmClientID = "swarmClientID"
         static let spotifyClientID = "spotifyClientID"
     }
 

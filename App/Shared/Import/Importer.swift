@@ -2,7 +2,7 @@ import DoseiCore
 import Foundation
 import SwiftData
 
-/// 記録の取り込み元（Swarm、ヘルスケア）。その日の分を ImportedRecord で返すだけで、保存はしない。
+/// 記録の取り込み元（ヘルスケア、Spotify）。その日の分を ImportedRecord で返すだけで、保存はしない。
 protocol RecordSource {
     /// エラー表示に使う名前
     var name: String { get }
@@ -20,9 +20,6 @@ enum Importer {
             sources.append(HealthSource(requestsAuthorization: true))
         }
         #endif
-        if let swarm = SwarmAccount.api {
-            sources.append(swarm)
-        }
         if SpotifyAccount.isLoggedIn {
             sources.append(SpotifySource())
         }

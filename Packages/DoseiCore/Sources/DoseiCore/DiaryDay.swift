@@ -68,7 +68,7 @@ public struct DiaryDay: Hashable, Sendable {
         return "\(month)月\(day)日（\(names[weekday - 1])）"
     }
 
-    /// Swarm や HealthKit の取り込みで使う識別子用（"2026-11-03"）
+    /// HealthKit の取り込みで使う識別子用（"2026-11-03"）
     public var key: String {
         String(format: "%04d-%02d-%02d", year, month, day)
     }

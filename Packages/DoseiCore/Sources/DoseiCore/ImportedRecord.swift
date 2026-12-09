@@ -1,11 +1,12 @@
 import Foundation
 
 /// 日記の1行の種類。アプリの Entry に文字列で保存されるので、rawValue は変えない。
+/// checkin は今は取り込まないが、保存済みの記録（以前の Swarm のチェックイン）に残っているので消さない。
 public enum RecordKind: String, CaseIterable, Sendable {
     case memo, wake, sleep, workout, checkin, music
 }
 
-/// Swarm やヘルスケアから取り込んだ1件。アプリはこれを Entry として保存する。
+/// ヘルスケアや Spotify から取り込んだ1件。アプリはこれを Entry として保存する。
 public struct ImportedRecord: Equatable, Sendable {
     /// 取り込み元での ID。同じ記録を何度取り込んでも1行にするために使う。
     public var sourceID: String
@@ -25,7 +26,6 @@ public struct ImportedRecord: Equatable, Sendable {
 
 /// sourceID の付け方。保存済みのデータと対応しているので、形式は変えない。
 public enum SourceID {
-    public static func swarm(_ checkinID: String) -> String { "swarm-\(checkinID)" }
     public static func wake(_ day: DiaryDay) -> String { "hk-wake-\(day.key)" }
     public static func bed(_ day: DiaryDay) -> String { "hk-bed-\(day.key)" }
     public static func workout(_ uuid: UUID) -> String { "hk-workout-\(uuid.uuidString)" }

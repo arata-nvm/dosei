@@ -8,7 +8,6 @@ enum SettingsSync {
     static let keys = [
         AppSettings.Key.nikkyID,
         AppSettings.Key.boundaryHour,
-        AppSettings.Key.swarmClientID,
         AppSettings.Key.spotifyClientID,
     ]
 

@@ -5,10 +5,9 @@
 > 　午前７時４０分、起床。同８時４０分から同９時まで、自転車。同９時１分、大学。同１０時から午後０時まで、講義。……同１１時３０分、就寝。
 
 - **時刻は自動**：入力欄に「やったこと」だけ書くと、その時刻で記録される
-- **Swarm**：チェックインが場所の名前で自動で入る（着いたとき・途中・出るときのどれでもチェックインするので「着」は付けない。一言は入れない）
 - **Spotify**：お気に入りの曲（Liked Songs）に追加した曲が「YOASOBI『夜に駆ける』」の形で入る。Nikky に投稿する文では、本文の下に曲の URL を段落を分けて並べる（Nikky で「埋め込み」を押すとプレーヤーになる）
 - **Apple Watch**：起床・就寝（睡眠記録）とワークアウト（自転車・徒歩など）が自動で入る。iPhone でヘルスケアに記録が増えると、アプリを開いていなくても裏で取り込まれる（バックグラウンド配信）
-- **同期**：iCloud で iPhone と Mac が同期。サーバーなし（記録は CloudKit、Swarm のトークンは iCloud キーチェーン、Nikky の ID・日付の区切り・Swarm の Client ID は iCloud のキー値ストア）
+- **同期**：iCloud で iPhone と Mac が同期。サーバーなし（記録は CloudKit、Spotify のトークンは iCloud キーチェーン、Nikky の ID・日付の区切り・Spotify の Client ID は iCloud のキー値ストア）
 - **Siri / ショートカット / アクションボタン**：「動静に記録」でアプリを開かずに記録
 - **Nikky に投稿**：上のバーのボタンで、その日の記録を首相動静の文体にしてコピーし、Nikky の投稿画面を開く
 
@@ -26,13 +25,6 @@ brew install xcodegen
 1. `xcodegen` を実行して `Dosei.xcodeproj` を開く
 2. iCloud コンテナ `iCloud.dev.arata-nvm.dosei` は初回ビルド時に Xcode が作る（Signing & Capabilities で確認）
 3. ターゲット `Dosei` の実行先を iPhone か My Mac にして実行
-
-### Swarm
-
-1. https://foursquare.com/developers/apps でアプリを作る
-2. Redirect URI に `dosei://swarm` を登録
-3. アプリの設定に Client ID を入れて「Swarm でログイン」
-   （うまくいかなければ、取得したアクセストークンを直接貼る）
 
 ### Spotify
 
@@ -57,13 +49,12 @@ Packages/DoseiCore          プラットフォームに依存しない部分（s
   DiaryDay.swift            日記の「1日」（午前4時区切り）
   Sleep.swift               睡眠の区間から起床・就寝を求める
   ImportedRecord.swift      取り込んだ記録の共通の形と sourceID の付け方
-  SwarmAPI.swift            Swarm の API（ログイン URL、チェックインの取得と読み取り）
   SpotifyAPI.swift          Spotify の API（PKCE のログイン、トークンの更新、お気に入りの曲の取得）
 
 App/Shared                  iPhone / Mac 共通
   App/                      エントリポイント、Siri・ショートカット
   Model/                    Entry（SwiftData + CloudKit）、保存先、設定値
-  Import/                   取り込み（RecordSource → Importer が Entry に保存）、Swarm のトークン
+  Import/                   取り込み（RecordSource → Importer が Entry に保存）、Spotify のログイン状態
   Views/                    画面
   Support/                  プラットフォームごとの小物（クリップボード、Mac のスワイプ）
   Assets.xcassets           アプリのアイコン
