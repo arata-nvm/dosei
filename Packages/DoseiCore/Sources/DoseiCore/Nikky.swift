@@ -190,32 +190,48 @@ public enum NikkyPublisher {
         public var errorDescription: String? {
             switch self {
             case .unchanged: "前に投稿した内容から変わっていません"
-            case .writtenByHand: "Nikky で自分で書いた投稿があるので、そのままにしました"
-            case .locked: "投稿に写真や音声があるか、編集できる期間を過ぎたので、そのままにしました"
+            case .writtenByHand: "Nikky で自分で書いた投稿があるので、そのままにします"
+            case .locked: "投稿に写真や音声があるか、編集できる期間を過ぎたので、そのままにします"
             }
         }
     }
 
-    /// 投稿がなければ作り（このアプリの投稿を消したあとでも）、あれば書き換える。
+    /// 送ると何が起きるか
+    public enum Plan: Equatable, Sendable {
+        case create
+        case update(slug: String)
+        case skip(Skipped)
+    }
+
+    public static func plan(
+        content: String, date: DiaryDay, previous: Record?, api: NikkyAPI
+    ) async throws -> Plan {
+        // このアプリの投稿を Nikky で消したあとでも、また作れる
+        guard let post = try await api.today() else { return .create }
+        guard let previous, previous.date == date.key, previous.slug == post.slug else {
+            return .skip(.writtenByHand)
+        }
+        return previous.content == content ? .skip(.unchanged) : .update(slug: post.slug)
+    }
+
+    /// 投稿がなければ作り、このアプリの投稿があれば書き換える。
     /// - Returns: 送った内容
     public static func publish(
         content: String, date: DiaryDay, previous: Record?, api: NikkyAPI
     ) async throws -> Record {
-        let previous = previous?.date == date.key ? previous : nil
-        let post = try await api.today()
-
-        guard let post else {
+        switch try await plan(content: content, date: date, previous: previous, api: api) {
+        case .skip(let reason):
+            throw reason
+        case .create:
             let created = try await api.create(content: content, visibility: "public")
             return Record(date: created.diaryDate, slug: created.slug, content: content)
+        case .update(let slug):
+            // 写真や音声を足した投稿を書き換えると消えてしまうので、そのままにする
+            let detail = try await api.detail(username: try await api.username(), slug: slug)
+            guard detail.canEdit, detail.audio == nil, detail.images?.isEmpty != false else { throw Skipped.locked }
+            // 公開範囲は Nikky で変えていればそのままにする
+            try await api.update(slug: slug, content: content, visibility: detail.visibility)
+            return Record(date: date.key, slug: slug, content: content)
         }
-
-        guard let previous, post.slug == previous.slug else { throw Skipped.writtenByHand }
-        if previous.content == content { throw Skipped.unchanged }
-        // 写真や音声を足した投稿を書き換えると消えてしまうので、そのままにする
-        let detail = try await api.detail(username: try await api.username(), slug: post.slug)
-        guard detail.canEdit, detail.audio == nil, detail.images?.isEmpty != false else { throw Skipped.locked }
-        // 公開範囲は Nikky で変えていればそのままにする
-        try await api.update(slug: post.slug, content: content, visibility: detail.visibility)
-        return Record(date: date.key, slug: post.slug, content: content)
     }
 }

@@ -19,9 +19,7 @@ struct TodayView: View {
     @State private var editing: Entry?
     @State private var showSettings = false
     #if os(iOS)
-    @State private var confirmingPost = false
-    @State private var postResult: String?
-    @State private var posting = false
+    @State private var showPost = false
     #endif
     @FocusState private var inputFocused: Bool
 
@@ -53,21 +51,7 @@ struct TodayView: View {
             Text(importErrors.joined(separator: "\n"))
         }
         #if os(iOS)
-        .confirmationDialog(
-            "\(NikkyDate.day(for: Date()).title())の日記を公開で投稿しますか？", isPresented: $confirmingPost,
-            titleVisibility: .visible
-        ) {
-            Button("投稿・更新") {
-                Task {
-                    posting = true
-                    postResult = await NikkySync.post()
-                    posting = false
-                }
-            }
-        }
-        .alert(postResult ?? "", isPresented: .constant(postResult != nil)) {
-            Button("OK") { postResult = nil }
-        }
+        .sheet(isPresented: $showPost) { NikkyPostView() }
         #endif
         .task(id: day) {
             // スワイプで日付を次々に変えている間は取り込まない
@@ -231,17 +215,7 @@ struct TodayView: View {
             Button("コピーしてNikkyを開く", systemImage: "arrow.up.forward.app", action: copyAndOpenNikky)
             #endif
             #if os(iOS)
-            if posting {
-                ProgressView()
-            } else {
-                Button("Nikky に投稿", systemImage: "paperplane") {
-                    if NikkyAccount.cookie == nil {
-                        postResult = "設定から Nikky にログインしてください"
-                    } else {
-                        confirmingPost = true
-                    }
-                }
-            }
+            Button("Nikky に投稿", systemImage: "paperplane") { showPost = true }
             Button("設定", systemImage: "gearshape") { showSettings = true }
             #endif
         }
