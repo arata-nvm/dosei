@@ -26,8 +26,10 @@ public struct ImportedRecord: Equatable, Sendable {
 /// sourceID の付け方。保存済みのデータと対応しているので、形式は変えない。
 public enum SourceID {
     public static func swarm(_ checkinID: String) -> String { "swarm-\(checkinID)" }
-    public static func wake(_ day: DiaryDay) -> String { "hk-wake-\(day.key)" }
-    public static func bed(_ day: DiaryDay) -> String { "hk-bed-\(day.key)" }
+    /// number はその日の何回目の睡眠か。1回目は番号を付けない（以前からの形式）
+    public static func wake(_ day: DiaryDay, number: Int = 1) -> String { "hk-wake-\(day.key)" + suffix(number) }
+    public static func bed(_ day: DiaryDay, number: Int = 1) -> String { "hk-bed-\(day.key)" + suffix(number) }
+    private static func suffix(_ number: Int) -> String { number == 1 ? "" : "-\(number)" }
     public static func workout(_ uuid: UUID) -> String { "hk-workout-\(uuid.uuidString)" }
     /// 同じ曲を一度外してまた追加したときも別の行にするため、追加した時刻も入れる
     public static func spotify(trackID: String, addedAt: Date) -> String {
@@ -40,19 +42,5 @@ public enum SourceID {
         let parts = sourceID.split(separator: "-")
         guard parts.count == 3 else { return nil }
         return "https://open.spotify.com/track/\(parts[1])"
-    }
-}
-
-extension ImportedRecord {
-    /// 起床・就寝の2行（取れたものだけ）
-    public static func sleep(wake: Date?, bed: Date?, day: DiaryDay) -> [ImportedRecord] {
-        var records: [ImportedRecord] = []
-        if let wake {
-            records.append(.init(sourceID: SourceID.wake(day), kind: .wake, start: wake, text: "起床"))
-        }
-        if let bed {
-            records.append(.init(sourceID: SourceID.bed(day), kind: .sleep, start: bed, text: "就寝"))
-        }
-        return records
     }
 }

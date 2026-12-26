@@ -119,9 +119,9 @@ struct EntryEditor: View {
 
     /// 日付の区切りより前（深夜）のときだけ、どの日の日記に入るかを書く
     private var diaryDayNote: String? {
-        let day = DiaryDay(containing: start, kind: entry.kind, boundaryHour: AppSettings.boundaryHour)
+        let day = DiaryDay(containing: start, boundaryHour: AppSettings.boundaryHour)
         guard day != DiaryDay(calendarDayOf: start) else { return nil }
-        return "\(day.title())の日記に入ります"
+        return "日付の区切りより前なので、\(day.title())の日記に入ります"
     }
 
     private func save() {

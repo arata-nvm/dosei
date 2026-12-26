@@ -66,28 +66,12 @@ extension Entry {
         TimelineItem(start: start, end: end, text: text, link: SourceID.link(for: sourceID))
     }
 
-    /// 入る日記の日
-    var diaryDay: DiaryDay {
-        DiaryDay(containing: start, kind: kind, boundaryHour: AppSettings.boundaryHour)
-    }
-
-    /// その日の記録の候補。翌日に寝た「就寝」も入るように広めに取るので、diaryDay で絞る
-    static func candidates(on day: DiaryDay, includeHidden: Bool = true) -> Predicate<Entry> {
-        let from = day.startDate
-        let to = day.endDate.addingTimeInterval(TimeInterval(DiaryDay.lateBedHours * 3600))
+    /// その日の記録
+    static func on(_ day: DiaryDay, includeHidden: Bool = true) -> Predicate<Entry> {
+        let from = day.startDate, to = day.endDate
         if includeHidden {
             return #Predicate<Entry> { $0.start >= from && $0.start < to }
         }
         return #Predicate<Entry> { $0.start >= from && $0.start < to && !$0.isHidden }
-    }
-}
-
-extension ModelContext {
-    /// 日記に載せる、その日の記録（時刻順）
-    func visibleEntries(on day: DiaryDay) throws -> [Entry] {
-        let descriptor = FetchDescriptor<Entry>(
-            predicate: Entry.candidates(on: day, includeHidden: false),
-            sortBy: [SortDescriptor(\.start)])
-        return try fetch(descriptor).filter { $0.diaryDay == day }
     }
 }

@@ -20,17 +20,17 @@ enum HealthClient {
 
     /// その日の起床・就寝・ワークアウト
     static func records(for day: DiaryDay) async throws -> [ImportedRecord] {
-        let sleep = try await wakeAndBed(for: day)
+        let sleepRecords = try await sleep(for: day)
         let workoutRecords = try await workouts(for: day)
-        return ImportedRecord.sleep(wake: sleep.wake, bed: sleep.bed, day: day) + workoutRecords
+        return sleepRecords + workoutRecords
     }
 
     // MARK: - 睡眠
 
-    private static func wakeAndBed(for day: DiaryDay) async throws -> (wake: Date?, bed: Date?) {
-        // 前夜から寝ている分と、翌朝まで続く分も含めて取る
-        let from = day.startDate.addingTimeInterval(-10 * 3600)
-        let to = day.endDate.addingTimeInterval(12 * 3600)
+    private static func sleep(for day: DiaryDay) async throws -> [ImportedRecord] {
+        // 日の区切りをまたぐ睡眠も、始まりから終わりまで取る
+        let from = day.startDate.addingTimeInterval(-24 * 3600)
+        let to = day.endDate.addingTimeInterval(24 * 3600)
         let descriptor = HKSampleQueryDescriptor(
             predicates: [
                 .categorySample(
@@ -44,7 +44,7 @@ enum HealthClient {
         let spans = try await descriptor.result(for: store)
             .filter { asleep.contains($0.value) }
             .map { TimeSpan(start: $0.startDate, end: $0.endDate) }
-        return SleepAnalyzer.wakeAndBed(
+        return SleepAnalyzer.records(
             sessions: SleepAnalyzer.sessions(spans), day: day, boundaryHour: AppSettings.boundaryHour
         )
     }

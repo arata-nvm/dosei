@@ -28,29 +28,23 @@ public enum SleepAnalyzer {
         return result
     }
 
-    /// その日の起床（朝の睡眠の終わり）と就寝（夜の睡眠の始まり）。
-    /// 昼寝に引っ張られないよう、候補の中で一番長い睡眠を選ぶ。
-    public static func wakeAndBed(
+    /// その日の就寝と起床。長さや時刻で選ばず、すべての睡眠を、起きた日・寝た日にそれぞれ入れる。
+    public static func records(
         sessions: [TimeSpan],
         day: DiaryDay,
         boundaryHour: Int = 4,
         calendar: Calendar = DoseiFormatter.diaryCalendar
-    ) -> (wake: Date?, bed: Date?) {
-        let dayStart = day.start(boundaryHour: boundaryHour, calendar: calendar)
-        let h: (Double) -> Date = { dayStart.addingTimeInterval($0 * 3600) }
-
-        // 起床: 区切り〜その12時間後（既定で午前4時〜午後4時）に終わった睡眠
-        let wakeSession =
-            sessions
-            .filter { $0.end >= dayStart && $0.end < h(12) }
-            .max { $0.duration < $1.duration }
-
-        // 就寝: 区切りの14時間後〜30時間後（既定で午後6時〜翌午前10時）に始まった睡眠
-        let bedSession =
-            sessions
-            .filter { $0.start >= h(14) && $0.start < h(24 + Double(DiaryDay.lateBedHours)) }
-            .max { $0.duration < $1.duration }
-
-        return (wakeSession?.end, bedSession?.start)
+    ) -> [ImportedRecord] {
+        let start = day.start(boundaryHour: boundaryHour, calendar: calendar)
+        let range = start..<day.end(boundaryHour: boundaryHour, calendar: calendar)
+        let wakes = sessions.map(\.end).filter(range.contains).enumerated().map {
+            ImportedRecord(
+                sourceID: SourceID.wake(day, number: $0.offset + 1), kind: .wake, start: $0.element, text: "起床")
+        }
+        let beds = sessions.map(\.start).filter(range.contains).enumerated().map {
+            ImportedRecord(
+                sourceID: SourceID.bed(day, number: $0.offset + 1), kind: .sleep, start: $0.element, text: "就寝")
+        }
+        return wakes + beds
     }
 }

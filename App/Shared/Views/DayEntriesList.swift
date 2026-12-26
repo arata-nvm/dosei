@@ -5,14 +5,13 @@ import SwiftUI
 /// その日の記録の一覧。@Query の条件に日付を入れるため、日付ごとに作る。
 struct DayEntriesList: View {
     @Environment(\.modelContext) private var context
-    @Query private var candidates: [Entry]
-    private var entries: [Entry] { candidates.filter { $0.diaryDay == day } }
+    @Query private var entries: [Entry]
     @Binding var editing: Entry?
     let day: DiaryDay
 
     init(day: DiaryDay, editing: Binding<Entry?>) {
         self.day = day
-        _candidates = Query(filter: Entry.candidates(on: day), sort: \Entry.start)
+        _entries = Query(filter: Entry.on(day), sort: \Entry.start)
         _editing = editing
     }
 

@@ -21,20 +21,6 @@ public struct DiaryDay: Hashable, Sendable {
         self = c.hour! < boundaryHour ? day.adding(days: -1, calendar: calendar) : day
     }
 
-    /// 区切りを過ぎてから寝ても、この時間までは前の日の「就寝」にする（既定で午前10時まで）
-    public static let lateBedHours = 6
-
-    /// 記録が入る日記の日。就寝だけは、区切りを少し過ぎても前の日に入る。
-    public init(
-        containing date: Date, kind: RecordKind, boundaryHour: Int = 4,
-        calendar: Calendar = DoseiFormatter.diaryCalendar
-    ) {
-        let day = DiaryDay(containing: date, boundaryHour: boundaryHour, calendar: calendar)
-        let hour = calendar.component(.hour, from: date)
-        let isLateBed = kind == .sleep && hour >= boundaryHour && hour < boundaryHour + Self.lateBedHours
-        self = isLateBed ? day.adding(days: -1, calendar: calendar) : day
-    }
-
     /// date の暦の上の日付（区切りは関係なく、午前0時で変わる）
     public init(calendarDayOf date: Date, calendar: Calendar = DoseiFormatter.diaryCalendar) {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
