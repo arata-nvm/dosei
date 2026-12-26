@@ -115,9 +115,13 @@ final class DoseiFormatterTests: XCTestCase {
         ]
         let sessions = SleepAnalyzer.sessions(raw)
         XCTAssertEqual(sessions.count, 3)
-        let r = SleepAnalyzer.wakeAndBed(sessions: sessions, day: DiaryDay(year: 2026, month: 11, day: 2))
-        XCTAssertEqual(r.wake, t(7, 40))
-        XCTAssertEqual(r.bed, t(23, 50))
+        let day = DiaryDay(year: 2026, month: 11, day: 2)
+        let records = SleepAnalyzer.records(sessions: sessions, day: day)
+        // 0:40 に寝たのは前の日。昼寝も入る。翌朝6時の起床は次の日
+        XCTAssertEqual(records.map(\.start), [t(7, 40), t(14, 30), t(14, 0), t(23, 50)])
+        XCTAssertEqual(
+            records.map(\.sourceID),
+            ["hk-wake-2026-11-02", "hk-wake-2026-11-02-2", "hk-bed-2026-11-02", "hk-bed-2026-11-02-2"])
     }
 
     /// 同じ時刻でも、どのタイムゾーンで書くかで本文が変わる（海外では現地時間で書く）
