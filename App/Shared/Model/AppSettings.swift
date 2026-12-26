@@ -9,7 +9,6 @@ enum AppSettings {
         static let swarmClientID = "swarmClientID"
         static let spotifyClientID = "spotifyClientID"
         static let nikkyLastPost = "nikkyLastPost"
-        static let nikkyError = "nikkyError"
     }
 
     static let defaultBoundaryHour = 4

@@ -1,6 +1,6 @@
 import UserNotifications
 
-/// Nikky のログインが切れたことを知らせる通知
+/// Nikky に投稿できなかったことを知らせる通知
 final class NikkyNotification: NSObject, UNUserNotificationCenterDelegate {
     private static let shared = NikkyNotification()
 
@@ -13,12 +13,13 @@ final class NikkyNotification: NSObject, UNUserNotificationCenterDelegate {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
     }
 
-    static func postLoggedOut() async {
+    static func post(failure error: Error) async {
         let content = UNMutableNotificationContent()
-        content.title = "Nikky のログインが切れました"
-        content.body = "自動投稿を止めています。設定からログインし直してください。"
+        content.title = "Nikky に投稿できませんでした"
+        content.body = error.localizedDescription
         content.sound = .default
-        let request = UNNotificationRequest(identifier: "nikky-logged-out", content: content, trigger: nil)
+        // 同じ ID にして、何度失敗しても1件だけ残す
+        let request = UNNotificationRequest(identifier: "nikky-failure", content: content, trigger: nil)
         try? await UNUserNotificationCenter.current().add(request)
     }
 

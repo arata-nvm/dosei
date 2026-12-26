@@ -10,7 +10,6 @@ struct SettingsView: View {
     @State private var spotifyLoggedIn = SpotifyAccount.isLoggedIn
     @State private var spotifyError: String?
     #if os(iOS)
-    @AppStorage(AppSettings.Key.nikkyError) private var nikkyError = ""
     @State private var nikkyLoggedIn = NikkyAccount.cookie != nil
     @State private var showNikkyLogin = false
     #endif
@@ -36,12 +35,11 @@ struct SettingsView: View {
 
             #if os(iOS)
             Section {
-                if nikkyLoggedIn && NikkyAccount.cookie != nil {
+                if nikkyLoggedIn {
+                    Label(nikkyID.isEmpty ? "ログイン済み" : "@\(nikkyID)", systemImage: "checkmark.circle")
                     Button("ログアウト", role: .destructive) {
                         NikkyAccount.cookie = nil
                         nikkyLoggedIn = false
-                        nikkyError = ""
-                        NikkySync.cancelReminders()
                     }
                 } else {
                     Button("ログイン") { showNikkyLogin = true }
@@ -49,7 +47,9 @@ struct SettingsView: View {
             } header: {
                 Text("Nikky への投稿（公開）")
             } footer: {
-                Text(nikkyError)
+                Text(
+                    "寝ていても11時に自動で投稿するには、ショートカットのオートメーション（時刻 11:00・毎日・すぐに実行）に"
+                        + "「Nikky に未投稿なら投稿」を追加してください。")
             }
             #endif
 
@@ -93,11 +93,11 @@ struct SettingsView: View {
         .navigationTitle("設定")
         .onDisappear(perform: saveTokenDraft)
         #if os(iOS)
+        .onAppear { nikkyLoggedIn = NikkyAccount.cookie != nil }
         .sheet(isPresented: $showNikkyLogin) {
             NikkyLoginView { username in
                 nikkyID = username
                 nikkyLoggedIn = true
-                nikkyError = ""
                 Task {
                     await NikkyNotification.requestAuthorization()
                     await NikkySync.autoPost()

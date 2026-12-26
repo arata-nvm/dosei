@@ -185,28 +185,26 @@ public enum NikkyPublisher {
 
     /// 投稿しなかった理由
     public enum Skipped: LocalizedError, Equatable {
-        case unchanged, writtenByHand, deleted, locked
+        case unchanged, writtenByHand, locked
 
         public var errorDescription: String? {
             switch self {
             case .unchanged: "前に投稿した内容から変わっていません"
             case .writtenByHand: "Nikky で自分で書いた投稿があるので、そのままにしました"
-            case .deleted: "投稿が Nikky で消されています"
             case .locked: "投稿に写真や音声があるか、編集できる期間を過ぎたので、そのままにしました"
             }
         }
     }
 
-    /// - Parameter recreate: Nikky で消した投稿を作り直すか
+    /// 投稿がなければ作り（このアプリの投稿を消したあとでも）、あれば書き換える。
     /// - Returns: 送った内容
     public static func publish(
-        content: String, date: DiaryDay, previous: Record?, recreate: Bool, api: NikkyAPI
+        content: String, date: DiaryDay, previous: Record?, api: NikkyAPI
     ) async throws -> Record {
         let previous = previous?.date == date.key ? previous : nil
         let post = try await api.today()
 
         guard let post else {
-            if previous != nil && !recreate { throw Skipped.deleted }
             let created = try await api.create(content: content, visibility: "public")
             return Record(date: created.diaryDate, slug: created.slug, content: content)
         }

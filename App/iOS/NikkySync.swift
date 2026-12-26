@@ -1,52 +1,56 @@
-import BackgroundTasks
 import DoseiCore
 import Foundation
 import SwiftData
-import UserNotifications
 
 /// 今の Nikky の日付の記録を、Nikky に投稿する。
 @MainActor
 enum NikkySync {
     private static var running = false
 
-    static var refreshTaskID: String { "\(Bundle.main.bundleIdentifier ?? "").nikky" }
+    private enum SyncError: LocalizedError {
+        case notLoggedIn, busy, empty
+
+        var errorDescription: String? {
+            switch self {
+            case .notLoggedIn: "設定から Nikky にログインしてください"
+            case .busy: "投稿しているところです"
+            case .empty: "投稿する記録がありません"
+            }
+        }
+    }
 
     /// 投稿ボタン。投稿してあれば更新する
     /// - Returns: 画面に出す結果
     static func post() async -> String {
-        guard NikkyAccount.cookie != nil else { return "設定から Nikky にログインしてください" }
         do {
-            let sent = try await send(recreate: true)
-            schedule()
-            return sent ? "投稿しました" : "投稿する記録がありません"
+            try await send()
+            return "投稿しました"
         } catch {
-            await handle(error)
+            forgetCookieIfLoggedOut(error)
             return error.localizedDescription
         }
     }
 
     /// 11時台で、まだ投稿していなければ投稿する。更新はしない
     static func autoPost() async {
-        guard NikkyAccount.cookie != nil else { return }
         let now = Date()
-        if NikkyDate.isAutoPostTime(now) && lastPost?.date != NikkyDate.day(for: now).key {
-            do {
-                _ = try await send(recreate: false)
-                UserDefaults.standard.removeObject(forKey: AppSettings.Key.nikkyError)
-            } catch NikkyPublisher.Skipped.writtenByHand {
-                // 自分で投稿してある
-            } catch {
-                UserDefaults.standard.set(error.localizedDescription, forKey: AppSettings.Key.nikkyError)
-                await handle(error)
-            }
+        guard NikkyAccount.cookie != nil, NikkyDate.isAutoPostTime(now),
+            lastPost?.date != NikkyDate.day(for: now).key
+        else { return }
+        do {
+            try await send()
+        } catch NikkyPublisher.Skipped.writtenByHand, SyncError.busy, SyncError.empty {
+            // 知らせるほどのことではない
+        } catch {
+            forgetCookieIfLoggedOut(error)
+            await NikkyNotification.post(failure: error)
         }
-        schedule()
     }
 
-    /// - Returns: 記録がなくて何も送らなかったら false
-    private static func send(recreate: Bool) async throws -> Bool {
+    private static func send() async throws {
+        guard let cookie = NikkyAccount.cookie else { throw SyncError.notLoggedIn }
         // 二重に投稿しないように、同時には送らない
-        guard !running, let cookie = NikkyAccount.cookie else { return false }
+        guard !running else { throw SyncError.busy }
         running = true
         defer { running = false }
 
@@ -59,55 +63,17 @@ enum NikkySync {
             sortBy: [SortDescriptor(\.start)])
         let entries = try context.fetch(descriptor)
         let text = DoseiFormatter().format(entries.map(\.timelineItem))
-        guard !text.isEmpty else { return false }
+        guard !text.isEmpty else { throw SyncError.empty }
 
         lastPost = try await NikkyPublisher.publish(
-            content: NikkyDocument.json(from: text), date: day, previous: lastPost, recreate: recreate,
+            content: NikkyDocument.json(from: text), date: day, previous: lastPost,
             api: NikkyAPI(cookie: cookie))
-        return true
     }
 
-    /// ログインが切れたら Cookie を捨てて知らせる（捨てるので、通知は一度だけ）
-    private static func handle(_ error: Error) async {
-        guard (error as? NikkyAPI.APIError)?.isLoggedOut == true else { return }
-        NikkyAccount.cookie = nil
-        cancelReminders()
-        await NikkyNotification.postLoggedOut()
-    }
-
-    // MARK: - 11時の予約
-
-    private static let reminderIDs = (0..<7).map { "nikky-reminder-\($0)" }
-
-    static func cancelReminders() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: reminderIDs)
-    }
-
-    /// これから1週間の11時の通知と、裏での実行を予約し直す。投稿した日の分は入れない
-    private static func schedule() {
-        cancelReminders()
-        guard NikkyAccount.cookie != nil else { return }
-        let now = Date()
-        let today = NikkyDate.day(for: now)
-        let times = reminderIDs.indices
-            .map { today.adding(days: $0) }
-            .filter { $0.key != lastPost?.date }
-            .map { NikkyDate.autoPostTime(for: $0) }
-            .filter { $0 > now }
-        for (id, time) in zip(reminderIDs, times) {
-            let content = UNMutableNotificationContent()
-            content.title = "Nikky にまだ投稿していません"
-            content.body = "正午が締め切りです。開くと投稿します。"
-            content.sound = .default
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: time.timeIntervalSince(now), repeats: false)
-            UNUserNotificationCenter.current().add(
-                UNNotificationRequest(identifier: id, content: content, trigger: trigger))
-        }
-        if let first = times.first {
-            // いつ起こすかは iOS が決める
-            let request = BGAppRefreshTaskRequest(identifier: refreshTaskID)
-            request.earliestBeginDate = first
-            try? BGTaskScheduler.shared.submit(request)
+    /// ログインが切れたら Cookie を捨てる（次からは自動で投稿しようとしないので、通知は一度だけ）
+    private static func forgetCookieIfLoggedOut(_ error: Error) {
+        if (error as? NikkyAPI.APIError)?.isLoggedOut == true {
+            NikkyAccount.cookie = nil
         }
     }
 

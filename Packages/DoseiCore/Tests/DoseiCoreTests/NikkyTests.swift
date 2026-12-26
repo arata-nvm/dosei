@@ -30,10 +30,10 @@ final class NikkyTests: XCTestCase {
     private let post = #"{"diaryDate":"2026-11-03","hash":"abc"}"#
 
     private func publish(
-        _ content: String, previous: NikkyPublisher.Record?, recreate: Bool = false, server: FakeServer
+        _ content: String, previous: NikkyPublisher.Record?, server: FakeServer
     ) async throws -> NikkyPublisher.Record {
         try await NikkyPublisher.publish(
-            content: content, date: day, previous: previous, recreate: recreate, api: server.api)
+            content: content, date: day, previous: previous, api: server.api)
     }
 
     private func assertSkipped(
@@ -113,14 +113,13 @@ final class NikkyTests: XCTestCase {
         XCTAssertEqual(server.sent, ["GET /api/me/posts/today"])
     }
 
-    func testRecreatesDeletedPostOnlyWhenAsked() async throws {
+    func testRecreatesDeletedPost() async throws {
         let server = FakeServer()
         server.responses = [
             "GET /api/me/posts/today": (200, #"{"data":{"item":null}}"#),
             "POST /api/me/posts": (201, #"{"data":\#(post)}"#),
         ]
-        try await assertSkipped(.deleted, "y", previous: record("x"), server: server)
-        let sent = try await publish("{}", previous: record("x"), recreate: true, server: server)
+        let sent = try await publish("{}", previous: record("x"), server: server)
         XCTAssertEqual(sent, record("{}"))
     }
 
