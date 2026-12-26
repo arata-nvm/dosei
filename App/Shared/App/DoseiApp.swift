@@ -9,6 +9,7 @@ struct DoseiApp: App {
         #if os(iOS)
         // バックグラウンドで起こされたときも含め、起動のたびにヘルスケアの監視を登録し直す
         HealthBackground.start()
+        NikkyNotification.setUp()
         #endif
     }
 

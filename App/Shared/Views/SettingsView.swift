@@ -37,7 +37,7 @@ struct SettingsView: View {
 
             #if os(iOS)
             Section {
-                if nikkyLoggedIn {
+                if nikkyLoggedIn && NikkyAccount.cookie != nil {
                     Button("ログアウト", role: .destructive) {
                         NikkyAccount.cookie = nil
                         nikkyLoggedIn = false
@@ -98,7 +98,10 @@ struct SettingsView: View {
                 nikkyID = username
                 nikkyLoggedIn = true
                 nikkyError = ""
-                Task { await NikkySync.run() }
+                Task {
+                    await NikkyNotification.requestAuthorization()
+                    await NikkySync.run()
+                }
             }
         }
         #endif

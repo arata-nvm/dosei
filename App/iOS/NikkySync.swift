@@ -34,6 +34,11 @@ enum NikkySync {
             UserDefaults.standard.removeObject(forKey: AppSettings.Key.nikkyError)
         } catch {
             UserDefaults.standard.set(error.localizedDescription, forKey: AppSettings.Key.nikkyError)
+            // ログインが切れたら Cookie を捨てて知らせる（捨てるので、通知は一度だけ）
+            if (error as? NikkyAPI.APIError)?.isLoggedOut == true {
+                NikkyAccount.cookie = nil
+                await NikkyNotification.postLoggedOut()
+            }
         }
     }
 
