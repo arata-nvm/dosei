@@ -30,7 +30,7 @@ enum HealthClient {
     private static func wakeAndBed(for day: DiaryDay) async throws -> (wake: Date?, bed: Date?) {
         // 前夜から寝ている分と、翌朝まで続く分も含めて取る
         let from = day.startDate.addingTimeInterval(-10 * 3600)
-        let to = day.endDate.addingTimeInterval(4 * 3600)
+        let to = day.endDate.addingTimeInterval(12 * 3600)
         let descriptor = HKSampleQueryDescriptor(
             predicates: [
                 .categorySample(

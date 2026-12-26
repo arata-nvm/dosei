@@ -91,8 +91,7 @@ struct TodayView: View {
 
     /// 記録が入っている日記の日のページに移る（編集で別の日に動かしたとき）
     private func show(_ entry: Entry) {
-        let target = DiaryDay(containing: entry.start, boundaryHour: AppSettings.boundaryHour)
-        let newOffset = baseDay.days(to: target)
+        let newOffset = baseDay.days(to: entry.diaryDay)
         if (-Self.maxDaysBack...Self.maxDaysAhead).contains(newOffset) {
             offset = newOffset
         }
@@ -169,10 +168,7 @@ struct TodayView: View {
 
     /// その日の記録を首相動静の文体にしてコピーし、Nikky の投稿画面を開く
     private func postToNikky() {
-        let descriptor = FetchDescriptor<Entry>(
-            predicate: Entry.on(day, includeHidden: false),
-            sortBy: [SortDescriptor(\.start)])
-        let entries = (try? context.fetch(descriptor)) ?? []
+        let entries = (try? context.visibleEntries(on: day)) ?? []
         Pasteboard.copy(DoseiFormatter().format(entries.map(\.timelineItem)))
         openURL(AppSettings.nikkyNewPostURL(id: nikkyID))
     }
