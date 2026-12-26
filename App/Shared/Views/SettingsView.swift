@@ -25,11 +25,10 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
+                #if os(macOS)
                 TextField("Nikky の ID", text: $nikkyID)
                     .autocorrectionDisabled()
-                    #if os(iOS)
-                .textInputAutocapitalization(.never)
-                    #endif
+                #endif
                 Picker("日付の区切り", selection: $boundaryHour) {
                     ForEach(0...8, id: \.self) { Text("午前\($0)時").tag($0) }
                 }

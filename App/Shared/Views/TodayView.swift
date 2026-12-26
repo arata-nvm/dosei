@@ -5,9 +5,11 @@ import SwiftUI
 /// メイン画面。その日の記録の一覧と入力欄。左右のスワイプで日付を変える。
 struct TodayView: View {
     @Environment(\.modelContext) private var context
-    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    #if os(macOS)
+    @Environment(\.openURL) private var openURL
     @AppStorage(AppSettings.Key.nikkyID) private var nikkyID = ""
+    #endif
     /// 起動した日を基準に、何日前を見ているか（0 = 今日、-1 = 昨日）
     @State private var baseDay = AppSettings.today
     @State private var offset = 0
@@ -182,8 +184,9 @@ struct TodayView: View {
         importErrors = errors
     }
 
+    #if os(macOS)
     /// その日の記録を首相動静の文体にしてコピーし、Nikky の投稿画面を開く
-    private func postToNikky() {
+    private func copyAndOpenNikky() {
         let descriptor = FetchDescriptor<Entry>(
             predicate: Entry.on(day, includeHidden: false),
             sortBy: [SortDescriptor(\.start)])
@@ -191,6 +194,7 @@ struct TodayView: View {
         Pasteboard.copy(DoseiFormatter().format(entries.map(\.timelineItem)))
         openURL(AppSettings.nikkyNewPostURL(id: nikkyID))
     }
+    #endif
 
     // MARK: - ツールバー
 
@@ -217,8 +221,8 @@ struct TodayView: View {
                     Task { await runImport() }
                 }
             }
+            Button("コピーしてNikkyを開く", systemImage: "arrow.up.forward.app", action: copyAndOpenNikky)
             #endif
-            Button("コピーしてNikkyを開く", systemImage: "arrow.up.forward.app", action: postToNikky)
             #if os(iOS)
             Button("Nikky に投稿", systemImage: "paperplane") { confirmingPost = true }
             Button("設定", systemImage: "gearshape") { showSettings = true }
