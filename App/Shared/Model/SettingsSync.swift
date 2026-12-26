@@ -10,6 +10,7 @@ enum SettingsSync {
         AppSettings.Key.boundaryHour,
         AppSettings.Key.swarmClientID,
         AppSettings.Key.spotifyClientID,
+        AppSettings.Key.nikkyLastPost,
     ]
 
     private static var observers: [NSObjectProtocol] = []

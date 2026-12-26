@@ -9,6 +9,10 @@ struct SettingsView: View {
     @AppStorage(AppSettings.Key.spotifyClientID) private var spotifyClientID = ""
     @State private var spotifyLoggedIn = SpotifyAccount.isLoggedIn
     @State private var spotifyError: String?
+    @AppStorage(AppSettings.Key.nikkyAutoPost) private var nikkyAutoPost = AppSettings.nikkyAutoPostDefault
+    @AppStorage(AppSettings.Key.nikkyStatus) private var nikkyStatus = ""
+    @State private var nikkyLoggedIn = NikkyAccount.cookie != nil
+    @State private var showNikkyLogin = false
     @Environment(\.webAuthenticationSession) private var webAuth
     @Environment(\.dismiss) private var dismiss
 
@@ -28,6 +32,25 @@ struct SettingsView: View {
                 Picker("日付の区切り", selection: $boundaryHour) {
                     ForEach(0...8, id: \.self) { Text("午前\($0)時").tag($0) }
                 }
+            }
+
+            Section {
+                if nikkyLoggedIn {
+                    Toggle("この端末から自動で投稿", isOn: $nikkyAutoPost)
+                    Button("今すぐ投稿・更新") { Task { await NikkySync.run() } }
+                    Button("ログインし直す") { showNikkyLogin = true }
+                    Button("ログアウト", role: .destructive) {
+                        NikkyAccount.cookie = nil
+                        nikkyLoggedIn = false
+                        nikkyStatus = ""
+                    }
+                } else {
+                    Button("ログイン") { showNikkyLogin = true }
+                }
+            } header: {
+                Text("Nikky への投稿")
+            } footer: {
+                Text("公開範囲は「みんな」です。\(nikkyStatus.isEmpty ? "" : "\n" + nikkyStatus)")
             }
 
             Section("Swarm") {
@@ -69,6 +92,14 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .navigationTitle("設定")
         .onDisappear(perform: saveTokenDraft)
+        .sheet(isPresented: $showNikkyLogin) {
+            NikkyLoginView { username in
+                nikkyID = username
+                nikkyLoggedIn = true
+                nikkyStatus = ""
+                Task { await NikkySync.runIfEnabled() }
+            }
+        }
         #if os(iOS)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

@@ -14,6 +14,7 @@ struct AddMemoIntent: AppIntent {
         let context = Store.container.mainContext
         context.insert(Entry(start: .now, text: text))
         try context.save()
+        await NikkySync.runIfEnabled()
         return .result(dialog: "記録しました")
     }
 }

@@ -13,11 +13,12 @@ protocol RecordSource {
 @MainActor
 enum Importer {
     /// 画面から取り込むときの取り込み元（使えるものだけ）
-    static var sources: [any RecordSource] {
+    /// - Parameter requestsAuthorization: ヘルスケアの許可を求めるか。裏で取り込むときは false
+    static func sources(requestsAuthorization: Bool) -> [any RecordSource] {
         var sources: [any RecordSource] = []
         #if os(iOS)
         if HealthClient.isAvailable {
-            sources.append(HealthSource(requestsAuthorization: true))
+            sources.append(HealthSource(requestsAuthorization: requestsAuthorization))
         }
         #endif
         if let swarm = SwarmAccount.api {
@@ -41,7 +42,7 @@ enum Importer {
         if !force, let last = lastAutoImport[day], Date().timeIntervalSince(last) < autoImportInterval {
             return []
         }
-        let failures = await importFailures(day, from: sources, into: context)
+        let failures = await importFailures(day, from: sources(requestsAuthorization: true), into: context)
         // 途中で止められたときや失敗したときは、次に開いたときにもう一度取り込む
         if !Task.isCancelled && failures.isEmpty {
             lastAutoImport[day] = Date()
