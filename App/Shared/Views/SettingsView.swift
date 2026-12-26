@@ -42,12 +42,13 @@ struct SettingsView: View {
                         NikkyAccount.cookie = nil
                         nikkyLoggedIn = false
                         nikkyError = ""
+                        NikkySync.cancelReminders()
                     }
                 } else {
                     Button("ログイン") { showNikkyLogin = true }
                 }
             } header: {
-                Text("Nikky への自動投稿（公開）")
+                Text("Nikky への投稿（公開）")
             } footer: {
                 Text(nikkyError)
             }
@@ -100,7 +101,7 @@ struct SettingsView: View {
                 nikkyError = ""
                 Task {
                     await NikkyNotification.requestAuthorization()
-                    await NikkySync.run()
+                    await NikkySync.autoPost()
                 }
             }
         }

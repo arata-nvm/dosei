@@ -30,9 +30,22 @@ final class NikkyTests: XCTestCase {
     private let post = #"{"diaryDate":"2026-11-03","hash":"abc"}"#
 
     private func publish(
-        _ content: String, previous: NikkyPublisher.Record?, server: FakeServer
-    ) async throws -> NikkyPublisher.Record? {
-        try await NikkyPublisher.publish(content: content, date: day, previous: previous, api: server.api)
+        _ content: String, previous: NikkyPublisher.Record?, recreate: Bool = false, server: FakeServer
+    ) async throws -> NikkyPublisher.Record {
+        try await NikkyPublisher.publish(
+            content: content, date: day, previous: previous, recreate: recreate, api: server.api)
+    }
+
+    private func assertSkipped(
+        _ reason: NikkyPublisher.Skipped, _ content: String, previous: NikkyPublisher.Record?,
+        server: FakeServer
+    ) async throws {
+        do {
+            _ = try await publish(content, previous: previous, server: server)
+            XCTFail("投稿しないはず")
+        } catch let skipped as NikkyPublisher.Skipped {
+            XCTAssertEqual(skipped, reason)
+        }
     }
 
     private func record(_ content: String) -> NikkyPublisher.Record {
@@ -86,27 +99,29 @@ final class NikkyTests: XCTestCase {
         XCTAssertEqual(body["visibility"] as? String, "private")
     }
 
-    func testSameContentSendsNothing() async throws {
+    func testSameContentIsNotSent() async throws {
         let server = FakeServer()
-        let outcome = try await publish("x", previous: record("x"), server: server)
-        XCTAssertNil(outcome)
-        XCTAssertEqual(server.sent, [])
+        server.responses = ["GET /api/me/posts/today": (200, #"{"data":{"item":\#(post)}}"#)]
+        try await assertSkipped(.unchanged, "x", previous: record("x"), server: server)
+        XCTAssertEqual(server.sent, ["GET /api/me/posts/today"])
     }
 
     func testDoesNotOverwritePostWrittenByHand() async throws {
         let server = FakeServer()
         server.responses = ["GET /api/me/posts/today": (200, #"{"data":{"item":\#(post)}}"#)]
-        let outcome = try await publish("x", previous: nil, server: server)
-        XCTAssertNil(outcome)
+        try await assertSkipped(.writtenByHand, "x", previous: nil, server: server)
         XCTAssertEqual(server.sent, ["GET /api/me/posts/today"])
     }
 
-    func testDoesNotRecreateDeletedPost() async throws {
+    func testRecreatesDeletedPostOnlyWhenAsked() async throws {
         let server = FakeServer()
-        server.responses = ["GET /api/me/posts/today": (200, #"{"data":{"item":null}}"#)]
-        let outcome = try await publish("y", previous: record("x"), server: server)
-        XCTAssertNil(outcome)
-        XCTAssertEqual(server.sent, ["GET /api/me/posts/today"])
+        server.responses = [
+            "GET /api/me/posts/today": (200, #"{"data":{"item":null}}"#),
+            "POST /api/me/posts": (201, #"{"data":\#(post)}"#),
+        ]
+        try await assertSkipped(.deleted, "y", previous: record("x"), server: server)
+        let sent = try await publish("{}", previous: record("x"), recreate: true, server: server)
+        XCTAssertEqual(sent, record("{}"))
     }
 
     func testDoesNotRemovePhotos() async throws {
@@ -118,8 +133,16 @@ final class NikkyTests: XCTestCase {
                 200, #"{"data":{"visibility":"public","canEdit":true,"images":[{"url":"u"}],"audio":null}}"#
             ),
         ]
-        let outcome = try await publish("y", previous: record("x"), server: server)
-        XCTAssertNil(outcome)
+        try await assertSkipped(.locked, "y", previous: record("x"), server: server)
+    }
+
+    func testAutoPostAtElevenOfNextDay() {
+        let eleven = ISO8601DateFormatter().date(from: "2026-11-04T11:00:00+09:00")!
+        XCTAssertEqual(NikkyDate.autoPostTime(for: day), eleven)
+        XCTAssertTrue(NikkyDate.isAutoPostTime(eleven))
+        XCTAssertTrue(NikkyDate.isAutoPostTime(eleven.addingTimeInterval(3599)))
+        XCTAssertFalse(NikkyDate.isAutoPostTime(eleven.addingTimeInterval(-1)))
+        XCTAssertFalse(NikkyDate.isAutoPostTime(eleven.addingTimeInterval(3600)))
     }
 
     func testLoggedOut() async throws {

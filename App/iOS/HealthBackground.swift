@@ -34,7 +34,7 @@ enum HealthBackground {
                 }
                 Task { @MainActor in
                     await importRecent()
-                    await NikkySync.run()
+                    await NikkySync.autoPost()
                     completionHandler()
                 }
             }

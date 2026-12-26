@@ -26,12 +26,26 @@ public enum NikkyDocument {
     }
 }
 
-/// Nikky の日付。日本時間の正午で切り替わる。
+/// Nikky の日付。日本時間の正午で切り替わる（その日の日記は、翌日の正午まで投稿できる）。
 public enum NikkyDate {
-    public static func day(for date: Date) -> DiaryDay {
+    private static var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
-        return DiaryDay(calendarDayOf: date.addingTimeInterval(-12 * 3600), calendar: calendar)
+        return calendar
+    }
+
+    public static func day(for date: Date) -> DiaryDay {
+        DiaryDay(calendarDayOf: date.addingTimeInterval(-12 * 3600), calendar: calendar)
+    }
+
+    /// day の日記が未投稿なら自動で投稿する時刻（締め切りの1時間前、翌日の11時）
+    public static func autoPostTime(for day: DiaryDay) -> Date {
+        day.adding(days: 1, calendar: calendar).start(boundaryHour: 11, calendar: calendar)
+    }
+
+    /// date が自動で投稿する時間帯（11時台）か
+    public static func isAutoPostTime(_ date: Date) -> Bool {
+        date >= autoPostTime(for: day(for: date))
     }
 }
 
@@ -169,26 +183,39 @@ public enum NikkyPublisher {
         }
     }
 
-    /// - Returns: 送ったときはその内容。何もしなかったときは nil
-    public static func publish(
-        content: String, date: DiaryDay, previous: Record?, api: NikkyAPI
-    ) async throws -> Record? {
-        let previous = previous?.date == date.key ? previous : nil
-        if previous?.content == content { return nil }
+    /// 投稿しなかった理由
+    public enum Skipped: LocalizedError, Equatable {
+        case unchanged, writtenByHand, deleted, locked
 
+        public var errorDescription: String? {
+            switch self {
+            case .unchanged: "前に投稿した内容から変わっていません"
+            case .writtenByHand: "Nikky で自分で書いた投稿があるので、そのままにしました"
+            case .deleted: "投稿が Nikky で消されています"
+            case .locked: "投稿に写真や音声があるか、編集できる期間を過ぎたので、そのままにしました"
+            }
+        }
+    }
+
+    /// - Parameter recreate: Nikky で消した投稿を作り直すか
+    /// - Returns: 送った内容
+    public static func publish(
+        content: String, date: DiaryDay, previous: Record?, recreate: Bool, api: NikkyAPI
+    ) async throws -> Record {
+        let previous = previous?.date == date.key ? previous : nil
         let post = try await api.today()
-        guard let previous else {
-            // 自分で書いた投稿があれば、そのままにする
-            if post != nil { return nil }
+
+        guard let post else {
+            if previous != nil && !recreate { throw Skipped.deleted }
             let created = try await api.create(content: content, visibility: "public")
             return Record(date: created.diaryDate, slug: created.slug, content: content)
         }
 
-        // Nikky で消した投稿は作り直さない
-        guard let post, post.slug == previous.slug else { return nil }
+        guard let previous, post.slug == previous.slug else { throw Skipped.writtenByHand }
+        if previous.content == content { throw Skipped.unchanged }
         // 写真や音声を足した投稿を書き換えると消えてしまうので、そのままにする
         let detail = try await api.detail(username: try await api.username(), slug: post.slug)
-        guard detail.canEdit, detail.audio == nil, detail.images?.isEmpty != false else { return nil }
+        guard detail.canEdit, detail.audio == nil, detail.images?.isEmpty != false else { throw Skipped.locked }
         // 公開範囲は Nikky で変えていればそのままにする
         try await api.update(slug: post.slug, content: content, visibility: detail.visibility)
         return Record(date: date.key, slug: post.slug, content: content)

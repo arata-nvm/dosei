@@ -16,6 +16,10 @@ struct TodayView: View {
     @State private var importErrors: [String] = []
     @State private var editing: Entry?
     @State private var showSettings = false
+    #if os(iOS)
+    @State private var confirmingPost = false
+    @State private var postResult: String?
+    #endif
     @FocusState private var inputFocused: Bool
 
     /// さかのぼれる日数
@@ -45,6 +49,17 @@ struct TodayView: View {
         } message: {
             Text(importErrors.joined(separator: "\n"))
         }
+        #if os(iOS)
+        .confirmationDialog(
+            "\(NikkyDate.day(for: Date()).title())の日記を公開で投稿しますか？", isPresented: $confirmingPost,
+            titleVisibility: .visible
+        ) {
+            Button("投稿・更新") { Task { postResult = await NikkySync.post() } }
+        }
+        .alert(postResult ?? "", isPresented: .constant(postResult != nil)) {
+            Button("OK") { postResult = nil }
+        }
+        #endif
         .task(id: day) {
             // スワイプで日付を次々に変えている間は取り込まない
             try? await Task.sleep(for: .milliseconds(400))
@@ -205,6 +220,7 @@ struct TodayView: View {
             #endif
             Button("コピーしてNikkyを開く", systemImage: "arrow.up.forward.app", action: postToNikky)
             #if os(iOS)
+            Button("Nikky に投稿", systemImage: "paperplane") { confirmingPost = true }
             Button("設定", systemImage: "gearshape") { showSettings = true }
             #endif
         }
