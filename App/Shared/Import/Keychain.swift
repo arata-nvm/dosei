@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// ログインのトークンや Cookie を iCloud キーチェーンに保存する（iPhone と Mac で共有される）。
+/// Swarm のトークンを iCloud キーチェーンに保存する（iPhone と Mac で共有される）。
 enum Keychain {
     private static let service = "dosei"
 
@@ -34,8 +34,6 @@ enum Keychain {
         guard let value, !value.isEmpty else { return }
         var add = base
         add[kSecAttrSynchronizable as String] = true
-        // バックグラウンドの投稿で、ロック中でも読めるようにする
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         add[kSecValueData as String] = Data(value.utf8)
         SecItemAdd(add as CFDictionary, nil)
     }

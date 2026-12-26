@@ -8,18 +8,11 @@ enum AppSettings {
         static let boundaryHour = "boundaryHour"
         static let swarmClientID = "swarmClientID"
         static let spotifyClientID = "spotifyClientID"
-        static let nikkyAutoPost = "nikkyAutoPost"
         static let nikkyLastPost = "nikkyLastPost"
-        static let nikkyStatus = "nikkyStatus"
+        static let nikkyError = "nikkyError"
     }
 
     static let defaultBoundaryHour = 4
-    #if os(iOS)
-    static let nikkyAutoPostDefault = true
-    #else
-    static let nikkyAutoPostDefault = false
-    #endif
-
     /// Nikky の投稿画面（ID がなければトップ）
     static func nikkyNewPostURL(id: String) -> URL {
         let base = URL(string: "https://nikky.slimalized.dev/")!

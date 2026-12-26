@@ -31,7 +31,7 @@ final class NikkyTests: XCTestCase {
 
     private func publish(
         _ content: String, previous: NikkyPublisher.Record?, server: FakeServer
-    ) async throws -> NikkyPublisher.Outcome {
+    ) async throws -> NikkyPublisher.Record? {
         try await NikkyPublisher.publish(content: content, date: day, previous: previous, api: server.api)
     }
 
@@ -63,7 +63,7 @@ final class NikkyTests: XCTestCase {
         ]
         let content = NikkyDocument.json(from: "起床。")
         let outcome = try await publish(content, previous: nil, server: server)
-        XCTAssertEqual(outcome, .created(record(content)))
+        XCTAssertEqual(outcome, record(content))
         let body = try JSONSerialization.jsonObject(with: server.requests[1].httpBody!) as! [String: Any]
         XCTAssertEqual(body["visibility"] as? String, "public")
         XCTAssertEqual(server.requests[1].value(forHTTPHeaderField: "Cookie"), "session=a")
@@ -81,7 +81,7 @@ final class NikkyTests: XCTestCase {
         ]
         let content = NikkyDocument.json(from: "新しい。")
         let outcome = try await publish(content, previous: record("古い"), server: server)
-        XCTAssertEqual(outcome, .updated(record(content)))
+        XCTAssertEqual(outcome, record(content))
         let body = try JSONSerialization.jsonObject(with: server.requests.last!.httpBody!) as! [String: Any]
         XCTAssertEqual(body["visibility"] as? String, "private")
     }
@@ -89,7 +89,7 @@ final class NikkyTests: XCTestCase {
     func testSameContentSendsNothing() async throws {
         let server = FakeServer()
         let outcome = try await publish("x", previous: record("x"), server: server)
-        XCTAssertEqual(outcome, .unchanged)
+        XCTAssertNil(outcome)
         XCTAssertEqual(server.sent, [])
     }
 
@@ -97,7 +97,7 @@ final class NikkyTests: XCTestCase {
         let server = FakeServer()
         server.responses = ["GET /api/me/posts/today": (200, #"{"data":{"item":\#(post)}}"#)]
         let outcome = try await publish("x", previous: nil, server: server)
-        XCTAssertEqual(outcome, .writtenByHand)
+        XCTAssertNil(outcome)
         XCTAssertEqual(server.sent, ["GET /api/me/posts/today"])
     }
 
@@ -105,7 +105,7 @@ final class NikkyTests: XCTestCase {
         let server = FakeServer()
         server.responses = ["GET /api/me/posts/today": (200, #"{"data":{"item":null}}"#)]
         let outcome = try await publish("y", previous: record("x"), server: server)
-        XCTAssertEqual(outcome, .deleted)
+        XCTAssertNil(outcome)
         XCTAssertEqual(server.sent, ["GET /api/me/posts/today"])
     }
 
@@ -119,7 +119,7 @@ final class NikkyTests: XCTestCase {
             ),
         ]
         let outcome = try await publish("y", previous: record("x"), server: server)
-        XCTAssertEqual(outcome, .locked)
+        XCTAssertNil(outcome)
     }
 
     func testLoggedOut() async throws {
@@ -131,13 +131,5 @@ final class NikkyTests: XCTestCase {
         } catch let error as NikkyAPI.APIError {
             XCTAssertTrue(error.isLoggedOut)
         }
-    }
-
-    func testMergeSetCookie() {
-        let url = NikkyAPI.baseURL
-        let response = HTTPURLResponse(
-            url: url, statusCode: 200, httpVersion: nil,
-            headerFields: ["Set-Cookie": "session=b; Path=/; Max-Age=3600; Secure; HttpOnly"])!
-        XCTAssertEqual(NikkyAPI.merge("session=a; other=1", with: response, url: url), "other=1; session=b")
     }
 }

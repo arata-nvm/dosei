@@ -37,7 +37,7 @@ public enum NikkyDate {
 
 /// Nikky の Web アプリが使っている API（公開されたものではないので、予告なく変わりうる）。
 /// ログインはブラウザと同じ Cookie を使う。
-public actor NikkyAPI {
+public struct NikkyAPI: Sendable {
     public static let baseURL = URL(string: "https://nikky.slimalized.dev/")!
 
     public typealias Transport = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
@@ -73,8 +73,8 @@ public actor NikkyAPI {
         }
     }
 
-    /// Cookie ヘッダーの形（"a=1; b=2"）。サーバーが更新すると書き換わるので、呼んだ側で保存し直す。
-    public private(set) var cookie: String
+    /// Cookie ヘッダーの形（"a=1; b=2"）
+    private let cookie: String
     private let transport: Transport
 
     public init(cookie: String, transport: @escaping Transport = NikkyAPI.urlSession) {
@@ -143,7 +143,6 @@ public actor NikkyAPI {
         }
 
         let (data, response) = try await transport(request)
-        cookie = Self.merge(cookie, with: response, url: url)
         guard (200..<300).contains(response.statusCode) else {
             let code = (try? JSONDecoder().decode(Failure.self, from: data))?.error
             throw APIError(status: response.statusCode, code: code ?? "UNKNOWN_ERROR")
@@ -153,21 +152,6 @@ public actor NikkyAPI {
 
     private struct Failure: Decodable { var error: String }
     private struct Envelope<Value: Decodable>: Decodable { var data: Value }
-
-    /// 応答の Set-Cookie を反映した Cookie ヘッダー
-    static func merge(_ cookie: String, with response: HTTPURLResponse, url: URL) -> String {
-        guard let header = response.value(forHTTPHeaderField: "Set-Cookie") else { return cookie }
-        var pairs = cookie.split(separator: ";").compactMap { part -> (String, String)? in
-            let kv = part.trimmingCharacters(in: .whitespaces).split(separator: "=", maxSplits: 1)
-            return kv.count == 2 ? (String(kv[0]), String(kv[1])) : nil
-        }
-        for new in HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": header], for: url) {
-            pairs.removeAll { $0.0 == new.name }
-            let expired = new.expiresDate.map { $0 <= Date() } ?? false
-            if !new.value.isEmpty && !expired { pairs.append((new.name, new.value)) }
-        }
-        return pairs.map { "\($0.0)=\($0.1)" }.joined(separator: "; ")
-    }
 }
 
 /// その日の投稿を作るか書き換える。
@@ -185,43 +169,28 @@ public enum NikkyPublisher {
         }
     }
 
-    public enum Outcome: Equatable, Sendable {
-        case created(Record)
-        case updated(Record)
-        case unchanged
-        /// Nikky で自分で書いた投稿がある。上書きしない
-        case writtenByHand
-        /// このアプリの投稿が Nikky で消されている。作り直さない
-        case deleted
-        /// Nikky で写真や音声が足されたか、編集できる期間（24時間）が過ぎた。上書きしない
-        case locked
-    }
-
+    /// - Returns: 送ったときはその内容。何もしなかったときは nil
     public static func publish(
         content: String, date: DiaryDay, previous: Record?, api: NikkyAPI
-    ) async throws -> Outcome {
+    ) async throws -> Record? {
         let previous = previous?.date == date.key ? previous : nil
-        if previous?.content == content { return .unchanged }
+        if previous?.content == content { return nil }
 
         let post = try await api.today()
-        // 正午をまたいだ直後などで Nikky の日付がずれていたら、何もしない
-        if let post, post.diaryDate != date.key { return .unchanged }
-
         guard let previous else {
-            if post != nil { return .writtenByHand }
-            do {
-                let created = try await api.create(content: content, visibility: "public")
-                return .created(Record(date: created.diaryDate, slug: created.slug, content: content))
-            } catch let error as NikkyAPI.APIError where error.code == "DAILY_POST_EXISTS" {
-                return .writtenByHand
-            }
+            // 自分で書いた投稿があれば、そのままにする
+            if post != nil { return nil }
+            let created = try await api.create(content: content, visibility: "public")
+            return Record(date: created.diaryDate, slug: created.slug, content: content)
         }
 
-        guard let post, post.slug == previous.slug else { return .deleted }
+        // Nikky で消した投稿は作り直さない
+        guard let post, post.slug == previous.slug else { return nil }
+        // 写真や音声を足した投稿を書き換えると消えてしまうので、そのままにする
         let detail = try await api.detail(username: try await api.username(), slug: post.slug)
-        guard detail.canEdit, detail.audio == nil, detail.images?.isEmpty != false else { return .locked }
+        guard detail.canEdit, detail.audio == nil, detail.images?.isEmpty != false else { return nil }
         // 公開範囲は Nikky で変えていればそのままにする
         try await api.update(slug: post.slug, content: content, visibility: detail.visibility)
-        return .updated(Record(date: date.key, slug: post.slug, content: content))
+        return Record(date: date.key, slug: post.slug, content: content)
     }
 }

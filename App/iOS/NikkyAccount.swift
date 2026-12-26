@@ -1,7 +1,7 @@
 import DoseiCore
 import Foundation
 
-/// Nikky のログイン状態。保存するのは Nikky のセッションの Cookie だけ（iCloud キーチェーン。iPhone と Mac で共有される）。
+/// Nikky のログイン状態。保存するのは Nikky のセッションの Cookie だけ（キーチェーン）。
 enum NikkyAccount {
     private static let keychainAccount = "nikky-cookie"
 

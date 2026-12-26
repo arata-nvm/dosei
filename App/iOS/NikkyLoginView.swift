@@ -23,28 +23,22 @@ struct NikkyLoginView: View {
                 }
             }
         }
-        #if os(macOS)
-        .frame(width: 480, height: 640)
-        #endif
     }
 }
 
-private struct NikkyWebView {
+private struct NikkyWebView: UIViewRepresentable {
     var onLogin: (String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(onLogin: onLogin) }
 
-    @MainActor
-    private func makeWebView(_ coordinator: Coordinator) -> WKWebView {
+    func updateUIView(_ view: WKWebView, context: Context) {}
+
+    func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
-        #if os(iOS)
         config.applicationNameForUserAgent = "Version/18.0 Mobile/15E148 Safari/604.1"
-        #else
-        config.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15"
-        #endif
         let view = WKWebView(frame: .zero, configuration: config)
-        view.navigationDelegate = coordinator
+        view.navigationDelegate = context.coordinator
         view.load(URLRequest(url: NikkyAPI.baseURL))
         return view
     }
@@ -71,23 +65,10 @@ private struct NikkyWebView {
                 .map { "\($0.name)=\($0.value)" }
                 .joined(separator: "; ")
             guard !cookie.isEmpty else { return }
-            let api = NikkyAPI(cookie: cookie)
-            guard let username = try? await api.username(), !finished else { return }
+            guard let username = try? await NikkyAPI(cookie: cookie).username(), !finished else { return }
             finished = true
-            NikkyAccount.cookie = await api.cookie
+            NikkyAccount.cookie = cookie
             onLogin(username)
         }
     }
 }
-
-#if os(iOS)
-extension NikkyWebView: UIViewRepresentable {
-    func makeUIView(context: Context) -> WKWebView { makeWebView(context.coordinator) }
-    func updateUIView(_ view: WKWebView, context: Context) {}
-}
-#else
-extension NikkyWebView: NSViewRepresentable {
-    func makeNSView(context: Context) -> WKWebView { makeWebView(context.coordinator) }
-    func updateNSView(_ view: WKWebView, context: Context) {}
-}
-#endif
